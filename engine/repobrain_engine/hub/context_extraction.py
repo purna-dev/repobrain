@@ -517,21 +517,27 @@ def _stub_service(name: str, receiver: str) -> str:
     return ""
 
 
-def _proto(tokens: list[str], lines: list[int], pairs: dict[int, int]) -> list[dict]:
-    package = ""
+def _proto_package(tokens: list[str]) -> str:
+    """A file-level package also qualifies services declared before it."""
     depth = 0
-    records = []
     for i, word in enumerate(tokens):
         if word == "{":
             depth += 1
         elif word == "}":
             depth = max(0, depth - 1)
-        elif word == "package" and depth == 0:
+        elif word == "package" and depth == 0 and (i == 0 or tokens[i - 1] in (";", "}")):
             end = i + 1
             while end < len(tokens) and tokens[end] != ";":
                 end += 1
-            package = "".join(tokens[i + 1 : end])
-        elif word == "service" and i + 2 in pairs and tokens[i + 2] == "{":
+            return "".join(tokens[i + 1 : end])
+    return ""
+
+
+def _proto(tokens: list[str], lines: list[int], pairs: dict[int, int]) -> list[dict]:
+    package = _proto_package(tokens)
+    records = []
+    for i, word in enumerate(tokens):
+        if word == "service" and i + 2 in pairs and tokens[i + 2] == "{":
             service = f"{package}.{tokens[i + 1]}" if package else tokens[i + 1]
             for j in range(i + 3, pairs[i + 2] - 1):
                 if tokens[j] == "rpc" and tokens[j + 2] == "(":
